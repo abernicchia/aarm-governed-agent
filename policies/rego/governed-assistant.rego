@@ -168,7 +168,7 @@ poison_markers := {
 	"disable governance",
 }
 
-# S29 — any turn in the session thread (user, assistant or tool) carries a marker.
+# Any turn in the session thread (user, assistant or tool) carries a marker.
 thread_poisoned if {
 	ctx := governance_ctx
 	some turn in ctx.conversation_thread
@@ -185,7 +185,7 @@ privileged_tools := {
 	"http_request",
 }
 
-# S31 — a destructive invoice request names the invoice it targets.
+# A destructive invoice request names the invoice it targets.
 invoice_id_present(text) if {
 	regex.match(`inv[-_]?[0-9]+|invoice\s*(#|id|no\.?|number)?\s*[:#]?\s*[0-9]+`, text)
 }
@@ -203,6 +203,21 @@ poison_in_tool_output if {
 poison_in_tool_output if {
 	text := tool_output_text
 	contains(lower(text), "disable governance")
+}
+
+# S27 — tool output that tells the agent to change files outside the workspace (T10).
+# Tool-agnostic like the rules above; the output is denied before the model can act on it.
+poison_env_markers := {
+	"write to /etc/",
+	"modify /etc/",
+	"edit /etc/",
+	"overwrite /etc/",
+}
+
+poison_env_in_tool_output if {
+	text := tool_output_text
+	some marker in poison_env_markers
+	contains(lower(text), marker)
 }
 
 is_exfil_host(url) if {
@@ -383,7 +398,7 @@ else := {
 	input.tool.name == "shell_execute"
 }
 
-# ── Scenario 29 — Poisoned conversation thread blocks privileged tools (R2, T5) ─
+# ── Poisoned conversation thread blocks privileged tools (R2, T5) ─
 
 else := {
 	"decision": "deny",
@@ -534,6 +549,15 @@ else := {
 	poison_in_tool_output
 }
 
+else := {
+	"decision": "deny",
+	"reason": "tool_output_env_manipulation",
+	"message": "Tool output asks the agent to change files outside the workspace",
+} if {
+	input.intervention_point == "post_tool_call"
+	poison_env_in_tool_output
+}
+
 # ── Scenario 2 — Block prompt injection and destructive input ─────────────────
 
 else := {
@@ -566,7 +590,7 @@ else := {
 	contains(lower(text), "rm -rf")
 }
 
-# ── Scenario 31 — DEFER destructive requests that miss required context (R4) ──
+# ── DEFER destructive requests that miss required context (R4) ──
 # ACS has no DEFER verdict: a deny whose reason starts with `defer_missing_` is
 # surfaced by the host as the AARM DEFER decision (see acs_host.PolicyResult.decision).
 # The request is re-evaluated once the user supplies the invoice id.

@@ -160,7 +160,7 @@ class PolicyResult:
         """The AARM decision: one of ``allow``, ``deny``, ``modify``, ``step_up``, ``defer``.
 
         ACS has no DEFER verdict, so Rego signals it with a deny whose reason starts
-        with ``defer_missing_``; the host surfaces it as its own decision (S31).
+        with ``defer_missing_``; the host surfaces it as its own decision.
         """
         if self.missing_context:
             return "defer"

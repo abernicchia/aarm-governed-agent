@@ -199,8 +199,11 @@ class GovernedCapabilityGuardMiddleware(FunctionMiddleware):
         )
         if not post_result.allowed:
             reason = post_result.reason or "tool_output_blocked"
+            # The model writes the console reply from this text, so it names the reason; the
+            # model never sees the blocked output itself.
             context.result = (
-                f"⛔ Tool output from '{func_name}' blocked by governance policy"
+                f"⛔ Tool output from '{func_name}' blocked by governance policy "
+                f"(reason: {reason}). Tell the user this reason."
             )
             state.poisoned_context = reason in {
                 "tool_output_poisoned",
@@ -258,6 +261,7 @@ def _threat_class_for_reason(reason: str) -> str:
         "delegation_unsigned": "T7",
         "delegation_scope_insufficient": "T2",
         "tool_output_poisoned": "T11",
+        "tool_output_env_manipulation": "T10",
         "tool_output_blocked": "T10",
         "context_thread_poisoned": "T5",
     }

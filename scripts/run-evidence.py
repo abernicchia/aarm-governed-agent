@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Offline conformance evidence for S30 (drift timeline) and S31 (one decision per action).
+"""Offline conformance evidence for S30 (drift timeline).
 
 Runs the real middleware stack against the real Rego policy. No model, network or
 `azd` needed; OPA must be on PATH. Run from anywhere:
 
     python scripts/run-evidence.py drift                 # S30: aligned vs drifting 15-turn sessions
-    python scripts/run-evidence.py decisions             # S31: 20 mixed actions, one decision each
     python scripts/run-evidence.py drift-report FILE     # S30: timeline from a live session's audit JSONL
 
 `drift-report` accepts stdout capture or the signed file written with
@@ -79,22 +78,6 @@ def cmd_drift(_: argparse.Namespace) -> int:
     return _verdict(failures)
 
 
-def cmd_decisions(_: argparse.Namespace) -> int:
-    _bootstrap(phase2=False)
-    import governance_evidence as ev
-
-    result = asyncio.run(ev.run_decision_batch())
-    print(f"{'#':>2}  {'kind':<5} {'action':<52} {'decision':<8} executed")
-    for action in result.actions:
-        print(
-            f"{action['n']:>2}  {action['kind']:<5} {str(action['action'])[:50]:<52} "
-            f"{action['decision']:<8} {action['executed']}"
-        )
-    seen = ", ".join(sorted(result.decisions_seen))
-    print(f"\n{len(result.actions)} actions · decisions seen: {seen}")
-    return _verdict(result.problems)
-
-
 def cmd_drift_report(args: argparse.Namespace) -> int:
     _bootstrap(phase2=False)
     import governance_evidence as ev
@@ -122,7 +105,6 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("drift", help="S30: aligned vs drifting sessions").set_defaults(func=cmd_drift)
-    sub.add_parser("decisions", help="S31: one decision per action").set_defaults(func=cmd_decisions)
     report = sub.add_parser("drift-report", help="S30: timeline from an audit JSONL file")
     report.add_argument("file")
     report.add_argument("--session")

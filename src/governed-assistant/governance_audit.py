@@ -127,12 +127,12 @@ def enrich_audit_data(
     action_id: str | None = None,
     intervention_point: str | None = None,
 ) -> dict[str, Any]:
-    """Add AARM-interoperable telemetry fields (S11) and policy-context evidence (S29/S30).
+    """Add AARM-interoperable telemetry fields (S11) and policy-context evidence (S30).
 
     ``aarm.decision`` is set once: a decision already stamped by the middleware
     (``modify``, ``step_up``, ``defer``) is not overwritten by the audit log's
     generic enrichment. ``aarm.action_id`` + ``aarm.intervention_point`` mark a
-    decision record, so a batch export can prove one decision per action (S31).
+    decision record, so a batch export can be checked for one decision per action.
     """
     payload = dict(data or {})
     if decision and "aarm.decision" not in payload:

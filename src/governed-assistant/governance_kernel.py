@@ -39,7 +39,7 @@ class GovernanceKernel:
         """Evaluate the `input` point.
 
         ``ingest=False`` evaluates the text without recording it as a conversation
-        turn (used for replayed history and for the S31 deferred-request re-check).
+        turn (used for replayed history and for the deferred-request re-check).
         """
         body: Any
         if isinstance(input_data, (str, dict)):

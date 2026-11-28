@@ -156,7 +156,7 @@ class StreamingGovernancePolicyMiddleware(AgentMiddleware):
         metadata["governance_action_id"] = action_id
 
         if decision == "defer":
-            # S31: pause. Nothing runs; remember what is missing so the follow-up resumes it.
+            # Pause. Nothing runs; remember what is missing so the follow-up resumes it.
             missing = result.missing_context
             logger.info(
                 "Policy DEFER (ACS input) for agent '%s': missing %s", agent_name, missing

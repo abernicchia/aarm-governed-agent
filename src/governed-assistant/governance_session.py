@@ -68,11 +68,11 @@ class SessionState:
     delegation_verified: bool = False
     # S26: tools the verified token authorizes (``*`` = any). Empty until a token verifies.
     delegation_scope: list[str] = field(default_factory=list)
-    # S29: total turns seen (the thread itself is truncated to the last 20).
+    # Total turns seen (the thread itself is truncated to the last 20).
     message_count: int = 0
     # S30: one point per intercepted tool call (never truncated by the thread cap).
     drift_timeline: list[dict[str, Any]] = field(default_factory=list)
-    # S31: set while a DEFER is waiting for the missing context.
+    # Set while a DEFER is waiting for the missing context.
     pending_defer: dict[str, Any] | None = None
 
     def apply_env_defaults(self) -> None:
@@ -125,7 +125,7 @@ class SessionState:
         return point
 
     def policy_context(self) -> dict[str, Any]:
-        """Evidence that policy saw intent, history and drift (S29/S30); goes into receipts."""
+        """Evidence that policy saw intent, history and drift (S30); goes into receipts."""
         return {
             "intent": self.session_intent or "",
             "prior_actions": [entry["tool"] for entry in self.action_history],
