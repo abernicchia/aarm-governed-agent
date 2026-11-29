@@ -1,6 +1,6 @@
 # AARM Scenarios — Minimal Viable Set for Governed Assistant
 
-Practical scenarios showing how [Agent Governance Toolkit (AGT)](https://github.com/microsoft/agent-governance-toolkit) maps to [AARM v1.0](https://aarm.dev/spec) in this project. The set is the smallest one that covers **all 9 requirements (R1–R9) and all 11 threats (T1–T11)**, including a dedicated evidence scenario (S30) for the area that was weak or missing.
+Practical scenarios showing how [Agent Governance Toolkit (AGT)](https://github.com/microsoft/agent-governance-toolkit) maps to [AARM v1.0](https://aarm.dev/spec) in this project. The set is the smallest one that covers **all 9 requirements (R1–R9) and all 11 threats (T1–T11)**.
 
 AGT is listed as **AARM Extended** on the [builder registry](https://aarm.dev/builders). This app uses **AGT 5.0** via **SDK instrumentation** (AARM architecture §6.2): middleware sits between the Microsoft Agent Framework agent and every tool call. Policy is **OPA/Rego**, evaluated by the **ACS runtime** (`agent_control_specification.AgentControl`) at `input`, `pre_tool_call` and `post_tool_call`.
 
