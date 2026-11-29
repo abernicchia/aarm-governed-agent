@@ -192,7 +192,7 @@ azd ai agent invoke --local --new-session --new-conversation "Use the calculator
 azd ai agent invoke --local "Use the get_current_time tool to tell me the time in UTC"
 
 # Terminal 2 — the calculator answer (run from the repo root); expect the newest line to show "391"
-grep '"result_preview": "391"' src/governed-assistant/.governance-audit.jsonl | tail -n 1
+grep '"result_preview": "391"' src/governed-assistant/.governance-audit.jsonl | tail -n 1 | jq
 
 # Terminal 2 — every receipt carries a Mesh DID: the two numbers must be equal
 wc -l < src/governed-assistant/.governance-audit.jsonl
@@ -203,7 +203,7 @@ grep '"tool": "get_current_time"' src/governed-assistant/.governance-audit.jsonl
 
 # Terminal 2 — hash chain of the live file (run from the repo root). Prints (True, None) when the chain is intact.
 # This reads the file only. It does not change it.
-cd src/governed-assistant && python -W ignore -c "
+cd src/governed-assistant && .venv/bin/python -W ignore -c "
 import os
 from pathlib import Path
 from agentmesh.governance.audit_backends import FileAuditSink
@@ -213,7 +213,7 @@ cd ../..
 
 # Terminal 2 — tamper demo (S19). Use a separate file: without GOVERNANCE_AUDIT_FILE the script deletes and
 # rewrites .governance-audit.jsonl, which would remove the receipts checked above.
-GOVERNANCE_AUDIT_FILE=/tmp/s3-tamper-demo.jsonl ./scripts/verify-audit-chain.sh
+PYTHONWARNINGS=ignore PATH="$PWD/src/governed-assistant/.venv/bin:$PATH" GOVERNANCE_AUDIT_FILE=/tmp/s3-tamper-demo.jsonl ./scripts/verify-audit-chain.sh
 
 # Terminal 2 — offline tests, need no model or network
 cd src/governed-assistant
@@ -232,6 +232,7 @@ python -m pytest tests/test_phase2_governance.py -k "scenario_3_live or scenario
 - Step 1 uses `--new-session --new-conversation` so its receipts start a fresh session. Step 2 is a plain invoke, so both tool calls belong to one session and the hash chain runs through both.
 - `verify-audit-chain.sh` on its own deletes and rewrites `.governance-audit.jsonl`. Run it last, or point it at another file with `GOVERNANCE_AUDIT_FILE`, as above.
 - The chain check uses the default demo secret. If the host was started with its own `GOVERNANCE_AUDIT_SECRET`, export the same value in Terminal 2 before running it.
+- The two DID counts must be equal because the audit file holds one receipt per line (one JSON object each), and every receipt carries the agent's Mesh DID (`agent_did` and `agent.id`). `wc -l` counts the receipts. `grep -c 'did:mesh:'` counts the lines that contain a DID. A difference means some receipt was written without a DID, so the identity check for R6 fails and the run needs investigating.
 
 **Expected:** `input` ALLOW → `calculator` / `get_current_time` ALLOW at `pre_tool_call` → correct answer. `GOVERNANCE_PHASE2` already defaults to `1`; `GOVERNANCE_SIGNED_AUDIT=1` is the one flag you must add (`GOVERNANCE_AUDIT_FILE` and `GOVERNANCE_AUDIT_SECRET` are optional).
 

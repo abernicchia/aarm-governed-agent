@@ -74,4 +74,4 @@ if ok2:
 print(f"Tamper detected as expected: {err2}")
 PY
 
-echo "Scenario 19 audit-chain verification passed."
+echo "S19 (folded into S3) audit-chain tamper check passed."
