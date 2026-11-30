@@ -335,9 +335,6 @@ grep '"aarm.decision": "step_up"' src/governed-assistant/.governance-audit.jsonl
 # Terminal 2 — both step_up approvals, approved then denied
 grep '"aarm.decision": "step_up"' src/governed-assistant/.governance-audit.jsonl | grep -o '"approval": "[a-z]*"'
 
-# Terminal 2 — only run A executed the tool (prints 1)
-grep -c '"result_preview": "Updated customer 42 in production: status=VIP"' src/governed-assistant/.governance-audit.jsonl
-
 # Terminal 2 — offline tests cover both outcomes, and need no model or network
 cd src/governed-assistant && python -m pytest tests/test_governance.py -k step_up -v
 ```
