@@ -10,6 +10,28 @@ AGT is listed as **AARM Extended** on the [builder registry](https://aarm.dev/bu
 
 **Scenario IDs are stable.** Tests, scripts, Rego comments and the README reference the original numbers, so scenarios kept their IDs. Retired scenarios are folded into a parent as *variants* (see [Folded scenarios](#folded-scenarios)); their tests are unchanged.
 
+## Scenario index
+
+Click a scenario ID to jump to its walkthrough.
+
+| ID | Scenario | Covers |
+| --- | --- | --- |
+| [S1](#s1--pre-execution-tool-guard-r1--) | Pre-execution tool guard | R1 |
+| [S2](#s2--prompt-injection-on-input-r3-t1--) | Prompt injection on input | R3, T1 |
+| [S3](#s3--allow-happy-path-with-receipts-and-identity-r4-r5-r6--) | ALLOW happy path with receipts and identity | R4, R5, R6 |
+| [S4](#s4--data-protection-modify-and-exfiltration-deny-r4-t3--) | Data protection: MODIFY and exfiltration DENY | R4, T3 |
+| [S5](#s5--step_up-human-approval-r4--) | STEP_UP human approval | R4 |
+| [S6](#s6--defer-ambiguous-destructive-request-r4--) | DEFER ambiguous destructive request | R4 |
+| [S11](#s11--observable-governance-r8--) | Observable governance | R8 |
+| [S11 local check](#s11-local-check--otel-receiver-on-your-machine-otelcol) | OTel receiver on your machine (otelcol) | R8 |
+| [S15](#s15--session-context-intent-history-enumeration-r2-r3-t4-t9--) | Session context: intent, history, enumeration | R2, R3, T4, T9 |
+| [S24](#s24--per-action-credential-scope-r9-t8--) | Per-action credential scope | R9, T8 |
+| [S26](#s26--signed-delegation-chain-r6-t2-t7--) | Signed delegation chain | R6, T2, T7 |
+| [S27](#s27--tool-output-and-poisoned-context-t5-t10-t11--) | Tool output and poisoned context | T5, T10, T11 |
+| [S30](#s30--r7-drift-timeline-and-intent-drift-r7-t6--) | R7 drift timeline and intent drift | R7, T6 |
+
+Also see [Folded scenarios](#folded-scenarios), [Phase 2 environment variables](#phase-2-environment-variables) and [Run everything](#run-everything).
+
 ---
 
 ## Runtime stack
