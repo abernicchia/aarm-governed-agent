@@ -357,6 +357,10 @@ cd src/governed-assistant && python -m pytest tests/test_governance.py -k step_u
 **Flow:** the `input` rule `defer_missing_invoice_id` fires on a destructive invoice request that names no invoice. Nothing runs and the reply asks for the missing `invoice_id`. When the id arrives in a follow-up, the original request is re-checked and the DEFER clears. The offline check of the Rego rule is `test_rego_policy_defers_ambiguous_delete`.
 
 ```bash
+# Terminal 1 — clean start, from the repo root. Stop any running host (Ctrl+C) first, then remove the audit file so
+# the checks below only see this run. This deletes the receipts of earlier scenarios (the file is git-ignored).
+rm -f src/governed-assistant/.governance-audit.jsonl
+
 # Terminal 1 — start the host with signed audit, so the receipts are written to .governance-audit.jsonl.
 # Restart it for a clean run: the pending DEFER is held in host memory.
 GOVERNANCE_SIGNED_AUDIT=1 azd ai agent run --no-client
