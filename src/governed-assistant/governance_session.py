@@ -136,6 +136,8 @@ class SessionState:
             "drift_score": self.drift_score,
             "intent_drift_score": self.intent_drift_score,
             "semantic_drift_score": self.semantic_drift_score,
+            # S24: the credential scope resolved for this tool call (read or write).
+            "credential_scope": self.credential_scope,
             # S26: shows whether a delegation was claimed, whether a token came with it, and whether it verified.
             "delegated_from": self.delegated_from or "",
             "delegation_token_present": bool(self.delegation_token),

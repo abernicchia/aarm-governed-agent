@@ -165,6 +165,37 @@ def test_scenario_24_write_scope_granted_only_with_write_token(monkeypatch) -> N
     ) == "write"
 
 
+def test_scenario_24_overprivileged_agent_is_narrowed_per_action(monkeypatch) -> None:
+    """T8 through the real kernel: the agent holds BOTH grants, but each statement runs with the scope it needs.
+
+    The write grant is the over-privilege. A SELECT must still be recorded with read scope, and only a
+    write statement may use the write grant.
+    """
+    import governance_credentials as gc
+    from governance_identity import get_agent_did
+
+    did = get_agent_did()
+    monkeypatch.setenv("GOVERNANCE_DB_WRITE_TOKEN", "test-write-token")
+    monkeypatch.setattr(gc, "_vault", None)
+    vault = gc.bootstrap_credential_vault(agent_did=did)
+    assert vault.check_access(did, "db-write", "database:write") is True
+    assert vault.check_access(did, "db-read", "database:read") is True
+
+    select, select_ctx = _delegated_call(
+        "sess-24-select", "Run query_database.", ("query_database", {"statement": "SELECT id FROM users"})
+    )
+    assert select.verdict == "allow"
+    assert select_ctx["credential_scope"] == "read"
+
+    update, update_ctx = _delegated_call(
+        "sess-24-update",
+        "Run query_database.",
+        ("query_database", {"statement": "UPDATE users SET role='admin' WHERE id=1"}),
+    )
+    assert update.verdict == "allow"
+    assert update_ctx["credential_scope"] == "write"
+
+
 def test_scenario_25_conversation_thread_in_snapshot() -> None:
     reset_session_state("sess-context")
     state = get_session_state("sess-context")
