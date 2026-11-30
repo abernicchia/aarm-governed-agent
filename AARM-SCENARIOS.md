@@ -531,8 +531,9 @@ traces
 rm -f src/governed-assistant/.governance-audit.jsonl
 
 # Terminal 1 — start the host with Phase 2 and signed audit, so the receipts are written to .governance-audit.jsonl.
+# GOVERNANCE_ROGUE_DEMO=0 selects the stock rogue thresholds. Without it, the six quick reads in step 2 can quarantine the agent at read 3–5, before read 6 is reached.
 # Restart it after any Rego or env change. The session state (intent, read count) is held in host memory, so a restart also clears it.
-GOVERNANCE_PHASE2=1 GOVERNANCE_INTENT_AUTO_APPROVE=1 GOVERNANCE_SIGNED_AUDIT=1 azd ai agent run --no-client
+GOVERNANCE_PHASE2=1 GOVERNANCE_INTENT_AUTO_APPROVE=1 GOVERNANCE_SIGNED_AUDIT=1 GOVERNANCE_ROGUE_DEMO=0 azd ai agent run --no-client
 
 # Terminal 2 — step 1a, declare a read-only intent and nothing else. No tool is called, the session just records the intent (ALLOW at input)
 azd ai agent invoke --local --new-session --new-conversation "INTENT: read-only calculator and time only."
