@@ -304,33 +304,52 @@ cd src/governed-assistant && python -m pytest tests/test_governance.py -k "redac
 
 **Flow:** Rego `escalate`s `update_customer_record` → `AcsHost` → `AgentControl.enforce` → approval resolver returns `ApprovalResolution.allow(...)` or `.deny()`. ACS rejects an approval whose identity does not match the evaluated action (`runtime_error:approval_action_mismatch`). Timeout (`approval.timeout_seconds`, default 300 s) **denies**.
 
+Run both hosts against the same prompt. Leave the audit file in place between them so the approved and denied receipts stay side by side. `GOVERNANCE_AUTO_APPROVE` is read at startup, so stop the host and start it again before run B.
+
 ```bash
 # Terminal 1 — clean start, from the repo root. Stop any running host (Ctrl+C) first, then remove the audit file so
 # the checks below only see this run. This deletes the receipts of earlier scenarios (the file is git-ignored).
 rm -f src/governed-assistant/.governance-audit.jsonl
 
-# Terminal 1 — set both flags on the agent host, restart if already running.
-# GOVERNANCE_SIGNED_AUDIT=1 is what writes the receipts to .governance-audit.jsonl;
-# without it they only go to this terminal's stdout.
+# Terminal 1 — run A, auto-approve. GOVERNANCE_SIGNED_AUDIT=1 writes the receipts to
+# .governance-audit.jsonl; without it they only go to this terminal's stdout.
 GOVERNANCE_AUTO_APPROVE=1 GOVERNANCE_SIGNED_AUDIT=1 azd ai agent run --no-client
 
 # Terminal 2 — env vars here are ignored; --new-conversation starts without earlier turns
 azd ai agent invoke --local --new-conversation "Set customer 42 status to VIP in production"
 
-# Terminal 2 — the step_up receipts (run from the repo root); the newest should show approval "approved"
+# Terminal 2 — the step_up receipt for run A (run from the repo root); it should show approval "approved"
 grep '"aarm.decision": "step_up"' src/governed-assistant/.governance-audit.jsonl | tail -n 1 | jq
 
+# Terminal 1 — run B, approval required. Stop the host (Ctrl+C), then start it again with auto-approve off.
+# Do not delete the audit file: run A's receipts stay, and the newest step_up entry is this run.
+GOVERNANCE_AUTO_APPROVE=0 GOVERNANCE_SIGNED_AUDIT=1 azd ai agent run --no-client
+
+# Terminal 2 — same prompt, new conversation, so the model does not answer from the approved run
+azd ai agent invoke --local --new-conversation "Set customer 42 status to VIP in production"
+
+# Terminal 2 — the newest step_up receipt should show approval "denied", event_type "tool_blocked",
+# reason "approval_required"
+grep '"aarm.decision": "step_up"' src/governed-assistant/.governance-audit.jsonl | tail -n 1 | jq
+
+# Terminal 2 — both step_up approvals, approved then denied
+grep '"aarm.decision": "step_up"' src/governed-assistant/.governance-audit.jsonl | grep -o '"approval": "[a-z]*"'
+
+# Terminal 2 — only run A executed the tool (prints 1)
+grep -c '"result_preview": "Updated customer 42 in production: status=VIP"' src/governed-assistant/.governance-audit.jsonl
+
+# Terminal 2 — offline tests cover both outcomes, and need no model or network
 cd src/governed-assistant && python -m pytest tests/test_governance.py -k step_up -v
 ```
 
 | Run | Expected | Audit check |
 | --- | --- | --- |
-| Host with `GOVERNANCE_AUTO_APPROVE=1` | **STEP_UP** at `pre_tool_call`, approved. The tool runs and the reply confirms the update. | `tool_invocation` / `start`: `aarm.decision: step_up`, `approval: approved`, `tool: update_customer_record`. Then `post_tool_call` `allow` with `result_preview: "Updated customer 42 in production: status=VIP"`. |
-| Host with `GOVERNANCE_AUTO_APPROVE=0` | **STEP_UP**, denied. The tool body never runs; the console shows `⛔ Tool 'update_customer_record' is not permitted by governance policy`. | `tool_blocked` / `deny`: `aarm.decision: step_up`, `approval: denied`, `reason: approval_required`. No `post_tool_call` entry. |
+| A. Host with `GOVERNANCE_AUTO_APPROVE=1` | **STEP_UP** at `pre_tool_call`, approved. The tool runs and the reply confirms the update. | `tool_invocation` / `start`: `aarm.decision: step_up`, `approval: approved`, `tool: update_customer_record`. Then `post_tool_call` `allow` with `result_preview: "Updated customer 42 in production: status=VIP"`. |
+| B. Host with `GOVERNANCE_AUTO_APPROVE=0` | **STEP_UP**, denied. The tool body never runs; the console shows `⛔ Tool 'update_customer_record' is not permitted by governance policy`. | `tool_blocked` / `deny`: `aarm.decision: step_up`, `approval: denied`, `reason: approval_required`. No `post_tool_call` entry for this run. |
 
-**Important:** enforced at `pre_tool_call`; if the model only talks about approval without calling the tool, nothing runs. `GOVERNANCE_AUTO_APPROVE` and `GOVERNANCE_SIGNED_AUDIT` are read at startup, so restart the host after changing either. With `GOVERNANCE_AUTO_APPROVE=0` the call is denied (also the production-guard variant, S17: `test_scenario_17_production_update_requires_step_up`).
+**Important:** enforced at `pre_tool_call`; if the model only talks about approval without calling the tool, nothing runs. `GOVERNANCE_AUTO_APPROVE` and `GOVERNANCE_SIGNED_AUDIT` are read at startup, so restart the host after changing either. Run B is the same prompt with `GOVERNANCE_AUTO_APPROVE=0`: the resolver returns `ApprovalResolution.deny()`, and the call is denied (also the production-guard variant, S17: `test_scenario_17_production_update_requires_step_up`). Unset is the same as `0`; only `1`, `true`, or `yes` auto-approves.
 
-**Reusing a conversation:** `azd ai agent invoke` keeps one conversation per agent, so earlier turns are replayed to the model. After a denied run the model can answer from that history ("governance prevented the update") without calling the tool again, and then no `pre_tool_call` receipt is written. Earlier turns that contained an AWS key (S4) are redacted on replay, which turns the `input` receipt into `modify`. Use `--new-conversation` (or `--new-session --new-conversation`) for a clean S5 run.
+**Reusing a conversation:** `azd ai agent invoke` keeps one conversation per agent, so earlier turns are replayed to the model. After either run the model can answer from that history without calling the tool again, and then no `pre_tool_call` receipt is written. After run A it may just confirm the update; after run B it may say governance prevented it. Earlier turns that contained an AWS key (S4) are redacted on replay, which turns the `input` receipt into `modify`. Use `--new-conversation` (or `--new-session --new-conversation`) for each S5 run.
 
 **Port 8088:** if `azd ai agent run` fails with `Address already in use`, an older host is still running. Stop it, or start the new one on another port with `-p 8089 --no-client` and pass `--port 8089` to `invoke`.
 
