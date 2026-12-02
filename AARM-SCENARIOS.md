@@ -809,7 +809,7 @@ The grep commands in this section print what their comments say against that run
 
 ## Evidence scenarios
 
-This closes a gap found in the first pass. S30 has an offline check, which runs the real middleware and Rego (OPA on `PATH`, no model or network) and gives the expected values, and a live run through the agent host with the prompts for each turn.
+S30 has an offline check, which runs the real middleware and Rego (OPA on `PATH`, no model or network) and gives the expected values, and a live run through the agent host with the prompts for each turn.
 
 ### S30 — R7 drift timeline and intent drift (R7, T6)  ✅
 

@@ -15,3 +15,6 @@ audit_logs/
 dist/
 build/
 *.log
+
+# Presentation/slides folder: local only, never commit
+slides/
