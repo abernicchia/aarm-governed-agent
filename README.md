@@ -230,6 +230,10 @@ The first two variables are required. All others are optional.
 | `GOVERNANCE_DELEGATION_AUTO` | Auto-issue research-agent delegation token (default `1`) |
 | `GOVERNANCE_DB_READ_TOKEN` | Token bound to the `database:read` capability in the credential vault (default `readonly-db-token`; demo only) |
 | `GOVERNANCE_DB_WRITE_TOKEN` | Token for `database:write`. Write scope is bound only when this is set. |
+| `GOVERNANCE_SECRET_SCANNER` | Secret detection for the input point. `local` (default) uses the AWS key regex (S4). `entro` sends the prompt to the Entro API and redacts the findings it returns (S4-scan-api). |
+| `ENTRO_API_KEY` | Entro API key. Required when `GOVERNANCE_SECRET_SCANNER=entro`. Export it in the host's shell; do not put it in a file. Without it, every prompt is denied (`secret_scan_failed`). |
+| `ENTRO_REPLACE_WITH` | `masked` (default): replace each secret with Entro's masked value, which keeps its first and last characters. `label`: replace with `[REDACTED:<origin>]`. |
+| `ENTRO_TIMEOUT_SECONDS` | Timeout for each Entro call (default `10`). A timeout denies the request. |
 
 ## 4. Deploy to Azure Foundry
 
@@ -278,3 +282,7 @@ See [AARM-SCENARIOS.md](AARM-SCENARIOS.md) for scenario-by-scenario walkthroughs
 - [Azure AI Foundry Agent Service Integration](https://microsoft.github.io/agent-governance-toolkit/deployment/azure-foundry-agent-service)
 - [Deploy your own hosted agent (Microsoft Learn)](https://learn.microsoft.com/en-us/azure/foundry/agents/quickstarts/quickstart-deploy-own-code)
 - [Open Policy Agent (OPA)](https://www.openpolicyagent.org/)
+
+## Disclaimer
+
+The author of this article makes any warranties about the completeness, reliability and accuracy of this information. Any action you take upon the information of this website is strictly at your own risk, and the author will not be liable for any losses and damages in connection with the use of the website and the information provided. None of the items included in this repository form a part of the SailPoint Services.

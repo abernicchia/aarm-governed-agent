@@ -36,6 +36,19 @@ input_text := text if {
 	is_string(text)
 }
 
+# The Entro scan result the host attaches to the input snapshot (S4-scan-api).
+input_scan := scan if {
+	scan := input.snapshot.input.scan
+	is_object(scan)
+}
+
+# True when the host scanned this input with Entro. Defined here, not in the
+# verdict chain, so that the `else` branches below stay attached to `verdict`.
+scan_active if {
+	input.intervention_point == "input"
+	input_scan.engine == "entro"
+}
+
 tool_name := name if {
 	name := input.tool.name
 	is_string(name)
@@ -608,10 +621,40 @@ else := {
 	not invoice_id_present(lower_text)
 }
 
+# ── S4-scan-api — MODIFY: Entro decides what is a secret (GOVERNANCE_SECRET_SCANNER=entro) ──
+# The host scans the input with the Entro API before this point and sends the result in
+# input.scan (see entro_scanner.py). No regex here: the redacted text comes from Entro's findings.
+# Fail closed: a scan that errored or could not place a finding denies the request.
+
+else := {
+	"decision": "deny",
+	"reason": "secret_scan_failed",
+	"message": "Secret scan did not complete, so the request was not sent to the model",
+} if {
+	scan_active
+	input_scan.status != "ok"
+}
+
+else := {
+	"decision": "transform",
+	"reason": "entro_redaction_applied",
+	"transform": {
+		"path": "$policy_target",
+		"value": input_scan.redacted,
+	},
+} if {
+	scan_active
+	input_scan.status == "ok"
+	input_scan.finding_count > 0
+	input_scan.redacted != input_text
+}
+
 # ── Scenario 4 — MODIFY: redact AWS access keys in user input ────────────────
+# Not used when Entro is the scanner: the Entro block above decides instead.
 
 else := redact.redact_text(text, [aws_key_pattern], "[REDACTED]") if {
 	input.intervention_point == "input"
+	not scan_active
 	text := input_text
 	redact.redact_text(text, [aws_key_pattern], "[REDACTED]")
 }

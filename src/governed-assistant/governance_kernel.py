@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 from acs_host import AcsHost, HostContext, PolicyResult
+from entro_scanner import STATUS_ERROR, ScanOutcome, entro_enabled, scan_text
 from governance_session import get_session_state, inject_governance_snapshot
 from tools import ALLOWED_TOOLS
 
@@ -49,12 +51,22 @@ class GovernanceKernel:
         else:
             body = str(input_data)
 
+        # The scan runs before anything is stored, so the session never sees the raw secret.
+        scan: ScanOutcome | None = None
+        if entro_enabled():
+            if isinstance(body, str):
+                scan = await asyncio.to_thread(scan_text, body)
+            else:
+                scan = ScanOutcome(status=STATUS_ERROR, redacted="", error="non-text input cannot be scanned")
+
         state = get_session_state(ctx.session_id)
         if ingest:
             state.ingest_user_message(body if isinstance(body, str) else str(body))
         self._enrich_state(ctx)
 
         snapshot = self.host.builder_for(ctx).input(body=body)
+        if scan is not None:
+            snapshot["input"]["scan"] = scan.as_snapshot()
         snapshot = inject_governance_snapshot(snapshot, ctx.session_id)
         return await self.host.aevaluate("input", snapshot)
 

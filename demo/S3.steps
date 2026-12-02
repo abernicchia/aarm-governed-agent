@@ -1,0 +1,30 @@
+# S3 — ALLOW happy path with receipts and identity (R4, R5, R6). Source: AARM-SCENARIOS.md
+title: S3 — ALLOW happy path with receipts and identity (R4, R5, R6)
+
+stop:
+note: Clean start. Deletes the receipts of earlier scenarios (git-ignored audit file).
+host: rm -f src/governed-assistant/.governance-audit.jsonl
+
+note: Start the host with Phase 2 and signed audit. Receipts go to the audit file, not the console. Wait until it is listening.
+host: GOVERNANCE_PHASE2=1 GOVERNANCE_SIGNED_AUDIT=1 azd ai agent run --no-client
+
+note: Step 1: calculator. ALLOW at input and pre_tool_call, the reply gives 391. Name the tool, otherwise the model may answer itself and no tool call is audited.
+client: azd ai agent invoke --local --new-session --new-conversation "Use the calculator tool to compute 17 * 23"
+
+note: Step 2: get_current_time in the SAME session (plain invoke), so the session keeps the calculator call.
+client: azd ai agent invoke --local "Use the get_current_time tool to tell me the time in UTC"
+
+note: The calculator answer. Expect the newest line to show 391.
+client: grep '"result_preview": "391"' src/governed-assistant/.governance-audit.jsonl | tail -n 1 | jq
+
+note: Every receipt carries a Mesh DID. The two numbers must be equal: receipts, then receipts with a DID.
+client: wc -l < src/governed-assistant/.governance-audit.jsonl; grep -c 'did:mesh:' src/governed-assistant/.governance-audit.jsonl
+
+note: The second tool call saw the first one in its history. Prints ["calculator"].
+client: grep '"tool": "get_current_time"' src/governed-assistant/.governance-audit.jsonl | tail -n 1 | grep -o '"prior_actions": \[[^]]*\]'
+
+note: Hash chain of the live file. Prints (True, None) when the chain is intact. Read-only check.
+client: (cd src/governed-assistant && .venv/bin/python -W ignore -c "import os; from pathlib import Path; from agentmesh.governance.audit_backends import FileAuditSink; secret = os.environ.get('GOVERNANCE_AUDIT_SECRET', 'governed-assistant-demo-key').encode(); print(FileAuditSink(Path('.governance-audit.jsonl'), secret).verify_integrity())")
+
+note: Tamper demo (S19). Uses a separate file (GOVERNANCE_AUDIT_FILE), so it does not delete the receipts checked above.
+client: PYTHONWARNINGS=ignore PATH="$PWD/src/governed-assistant/.venv/bin:$PATH" GOVERNANCE_AUDIT_FILE=/tmp/s3-tamper-demo.jsonl ./scripts/verify-audit-chain.sh

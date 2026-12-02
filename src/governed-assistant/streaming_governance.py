@@ -17,9 +17,15 @@ from agent_framework import (
 )
 
 from acs_host import HostContext, SessionHostContexts
+from entro_scanner import (
+    SCAN_FAILED_PLACEHOLDER,
+    SCAN_FAILED_REASON,
+    entro_enabled,
+    scan_summary,
+)
 from governance_audit import enrich_audit_data, resolve_session_id
 from governance_kernel import GovernanceKernel
-from governance_session import get_session_state, redact_aws_keys
+from governance_session import get_session_state, redact_secrets
 
 logger = logging.getLogger(__name__)
 
@@ -61,7 +67,18 @@ async def _apply_redaction_transform(
     if result.transform is not None and isinstance(transformed, str) and transformed != text:
         _apply_input_text_transform(message, transformed)
         return True
+    if not result.allowed and result.reason == SCAN_FAILED_REASON:
+        # Fail closed: an unscanned history message is replaced, so the model never sees it.
+        _apply_input_text_transform(message, SCAN_FAILED_PLACEHOLDER)
+        return True
     return False
+
+
+def _scan_evidence(text: str) -> dict[str, Any]:
+    """Audit field for S4-scan-api: origins and counts only, never the secret or its masked value."""
+    if not entro_enabled():
+        return {}
+    return {"secret_scan": scan_summary(text) or {"engine": "entro", "status": "not_scanned"}}
 
 
 def _set_stream_aware_denial(context: Any, reason: str) -> None:
@@ -164,7 +181,7 @@ class StreamingGovernancePolicyMiddleware(AgentMiddleware):
             state.pending_defer = {
                 "reason": result.reason,
                 "missing_context": missing,
-                "original": redact_aws_keys(last_message_text)[:500],
+                "original": redact_secrets(last_message_text)[:500],
             }
             _set_stream_aware_message(context, _defer_message(missing))
 
@@ -178,7 +195,7 @@ class StreamingGovernancePolicyMiddleware(AgentMiddleware):
                             "reason": result.reason,
                             "verdict": result.verdict,
                             "missing_context": missing,
-                            "message_preview": redact_aws_keys(last_message_text)[:200],
+                            "message_preview": redact_secrets(last_message_text)[:200],
                         },
                         decision="defer",
                         session_id=ctx.session_id,
@@ -209,7 +226,8 @@ class StreamingGovernancePolicyMiddleware(AgentMiddleware):
                         {
                             "reason": reason,
                             "verdict": result.verdict,
-                            "message_preview": redact_aws_keys(last_message_text)[:200],
+                            "message_preview": redact_secrets(last_message_text)[:200],
+                            **_scan_evidence(last_message_text),
                         },
                         decision=decision,
                         threat_class="T1",
@@ -261,10 +279,11 @@ class StreamingGovernancePolicyMiddleware(AgentMiddleware):
                 action="allow",
                 data=enrich_audit_data(
                     {
-                        "message_preview": redact_aws_keys(last_message_text)[:200],
+                        "message_preview": redact_secrets(last_message_text)[:200],
                         "verdict": result.verdict,
                         "transformed": result.transform is not None or redacted_count > 0,
                         "history_messages_redacted": redacted_count,
+                        **_scan_evidence(last_message_text),
                     },
                     decision=policy_decision,
                     session_id=ctx.session_id,

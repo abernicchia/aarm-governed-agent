@@ -8,6 +8,7 @@ import threading
 from dataclasses import dataclass, field
 from typing import Any
 
+from entro_scanner import entro_enabled, redacted_for_storage
 from governance_identity import hash_action
 
 _INTENT_PREFIX = re.compile(r"^\s*INTENT:\s*(.+?)(?:\s*$|\s+(?=\S))", re.IGNORECASE | re.DOTALL)
@@ -30,6 +31,18 @@ _AWS_KEY = re.compile(r"AKIA[0-9A-Z]{16}")
 
 def redact_aws_keys(text: str) -> str:
     return _AWS_KEY.sub("[REDACTED]", text)
+
+
+def redact_secrets(text: str) -> str:
+    """Text that may be stored in session memory or audit.
+
+    S4 (default): the AWS key regex. S4-scan-api (GOVERNANCE_SECRET_SCANNER=entro): the
+    Entro-redacted version of text that was already scanned; anything unscanned becomes
+    a placeholder, so a raw secret is never kept because a scan was skipped.
+    """
+    if entro_enabled():
+        return redacted_for_storage(text)
+    return redact_aws_keys(text)
 
 
 def _delegation_enforced() -> bool:
@@ -89,24 +102,27 @@ class SessionState:
     def ingest_user_message(self, text: str) -> None:
         if not text:
             return
-        match = _INTENT_PREFIX.match(text.strip())
+        # Parse intent and delegation from the stored form, so a secret never reaches memory.
+        safe = redact_secrets(text)
+        match = _INTENT_PREFIX.match(safe.strip())
         if match:
-            self.session_intent = redact_aws_keys(match.group(1).strip())
-        delegated = parse_delegated_from(text)
+            self.session_intent = match.group(1).strip()
+        delegated = parse_delegated_from(safe)
         if delegated:
             self.delegated_from = delegated
-        self.append_conversation_turn("user", text)
+        self.append_conversation_turn("user", safe)
         try:
             from governance_phase2 import ingest_delegation_from_message
 
-            ingest_delegation_from_message(self, text)
+            ingest_delegation_from_message(self, safe)
         except Exception:
             pass
 
     def append_conversation_turn(self, role: str, text: str) -> None:
         if not text:
             return
-        self.conversation_thread.append({"role": role, "text": redact_aws_keys(str(text))[:500]})
+        # Idempotent: text that is already redacted maps to itself, so this is safe on either form.
+        self.conversation_thread.append({"role": role, "text": redact_secrets(str(text))[:500]})
         self.message_count += 1
         if len(self.conversation_thread) > 20:
             self.conversation_thread = self.conversation_thread[-20:]
